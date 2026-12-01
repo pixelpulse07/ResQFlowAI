@@ -1,252 +1,232 @@
 import { useState } from "react";
+import { IncidentPanel } from "./components/IncidentPanel";
 import "./App.css";
-import { MapErrorBoundary } from "./components/MapErrorBoundary";
-import { RescueZoneMap } from "./components/RescueZoneMap";
+import "leaflet/dist/leaflet.css";
 import {
-  calculateSimulation,
-  DEFAULT_SCENARIO,
-  INPUT_LIMITS,
-  type ScenarioInputs,
-} from "./utils/simulation";
-
-interface SliderConfig {
-  id: string;
-  key: keyof ScenarioInputs;
-  label: string;
-  unit: string;
-  min: number;
-  max: number;
-  step: number;
-}
-
-const SLIDERS: SliderConfig[] = [
-  {
-    id: "slider-flood",
-    key: "floodSeverity",
-    label: "Flood severity",
-    unit: "%",
-    ...INPUT_LIMITS.floodSeverity,
-  },
-  {
-    id: "slider-people",
-    key: "peopleNeedingRescue",
-    label: "People needing rescue",
-    unit: "",
-    ...INPUT_LIMITS.peopleNeedingRescue,
-  },
-  {
-    id: "slider-boats",
-    key: "availableBoats",
-    label: "Available rescue boats",
-    unit: "",
-    ...INPUT_LIMITS.availableBoats,
-  },
-  {
-    id: "slider-blocked",
-    key: "blockedRoads",
-    label: "Blocked roads",
-    unit: "",
-    ...INPUT_LIMITS.blockedRoads,
-  },
-];
+  MapContainer,
+  TileLayer,
+  CircleMarker,
+  Popup,
+} from "react-leaflet";
 
 export default function App() {
-  const [scenario, setScenario] = useState<ScenarioInputs>(DEFAULT_SCENARIO);
+  const [flood, setFlood] = useState(55);
+  const [people, setPeople] = useState(120);
+  const [boats, setBoats] = useState(8);
+  const [blocked, setBlocked] = useState(3);
 
-  const simulation = calculateSimulation(scenario);
+  const risk = Math.min(
+    100,
+    Math.round(flood * 0.45 + people * 0.25 + blocked * 5 - boats * 2)
+  );
 
-  const handleSliderChange = (key: keyof ScenarioInputs, value: number) => {
-    setScenario((prev) => ({ ...prev, [key]: value }));
-  };
+  const riskLevel =
+    risk >= 70 ? "CRITICAL" : risk >= 40 ? "HIGH" : "MODERATE";
 
-  const handleReset = () => {
-    setScenario(DEFAULT_SCENARIO);
+  const recommendation =
+    risk >= 70
+      ? "Deploy available rescue boats and evacuate high-risk zones."
+      : risk >= 40
+      ? "Prioritize vulnerable people and prepare additional rescue teams."
+      : "Monitor water levels and keep rescue teams on standby.";
+
+  const cardStyle = {
+    background: "#111c2e",
+    border: "1px solid #26364d",
+    borderRadius: 12,
+    padding: 20,
   };
 
   return (
-    <main className="dashboard">
-      <header className="dashboard-header">
-        <div>
-          <p className="eyebrow">ResQFlow AI</p>
-          <h1 className="dashboard-title">Disaster Response Command Center</h1>
-          <p className="dashboard-subtitle">
-            Interactive flood-response coordination simulator for testing how
-            water severity, rescue demand, boat capacity, and road closures
-            shift operational risk.
-          </p>
-        </div>
-
-        <div className="status-badge" aria-label="System mode status">
-          <span className="status-dot" aria-hidden="true" />
-          <span>Simulation Mode • Local Demo</span>
-        </div>
+    <main
+      style={{
+        minHeight: "100vh",
+        background: "#08111f",
+        color: "#f4f7fb",
+        padding: 28,
+        fontFamily: "Arial, sans-serif",
+      }}
+    >
+      <header>
+        <p style={{ color: "#38bdf8", letterSpacing: 2 }}>RESQFLOW AI</p>
+        <h1>Disaster Response Command Center</h1>
+        <p style={{ color: "#94a3b8" }}>
+          Live flood-response simulation
+        </p>
       </header>
 
-      <div className="disclaimer-banner" role="note">
-        <strong>Demo Notice:</strong> All metrics, risk estimates, and map
-        markers on this dashboard are simulated for hackathon demonstration only
-        and must not be used for real emergency decisions.
-      </div>
-
-      <section className="kpi-grid" aria-label="Key scenario metrics">
-        <article className="card kpi-card">
-          <p className="kpi-label">Risk Score</p>
-          <p className="kpi-value" style={{ color: simulation.riskColor }}>
-            {simulation.riskScore}/100
-          </p>
-          <span className="kpi-sub" style={{ color: simulation.riskColor }}>
-            {simulation.riskLevel} RISK
-          </span>
-        </article>
-
-        <article className="card kpi-card">
-          <p className="kpi-label">People Needing Rescue</p>
-          <p className="kpi-value">{scenario.peopleNeedingRescue}</p>
-          <span className="kpi-sub">Simulated residents at risk</span>
-        </article>
-
-        <article className="card kpi-card">
-          <p className="kpi-label">Available Rescue Boats</p>
-          <p className="kpi-value">{scenario.availableBoats}</p>
-          <span className="kpi-sub">
-            {scenario.availableBoats === 0
-              ? "No boats currently staged"
-              : "Staged for deployment"}
-          </span>
-        </article>
-
-        <article className="card kpi-card">
-          <p className="kpi-label">Blocked Roads</p>
-          <p className="kpi-value">{scenario.blockedRoads}</p>
-          <span className="kpi-sub">Simulated routes affected</span>
-        </article>
+      <section
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gap: 16,
+          marginTop: 24,
+        }}
+      >
+        {[
+          ["Risk Score", `${risk}/100`, riskLevel],
+          ["People Needing Rescue", people, "Residents at risk"],
+          ["Rescue Boats Available", boats, "Ready for deployment"],
+          ["Blocked Roads", blocked, "Routes affected"],
+        ].map(([title, value, subtitle]) => (
+          <div key={title} style={cardStyle}>
+            <p style={{ color: "#94a3b8" }}>{title}</p>
+            <h2 style={{ fontSize: 30 }}>{value}</h2>
+            <small style={{ color: "#38bdf8" }}>{subtitle}</small>
+          </div>
+        ))}
       </section>
 
-      <section className="panel-grid" aria-label="Scenario controls and risk assessment">
-        <div className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">Live Scenario Controls</h2>
-              <p className="card-subtitle">
-                Adjust sliders to recalculate risk and update map zones.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="reset-button"
-              onClick={handleReset}
-            >
-              Reset
-            </button>
-          </div>
+      <section
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+          gap: 16,
+          marginTop: 20,
+        }}
+      >
+        <div style={cardStyle}>
+          <h2>Live Scenario Controls</h2>
 
-          <div className="slider-group">
-            {SLIDERS.map((slider) => {
-              const currentValue = scenario[slider.key];
-              return (
-                <div key={slider.id} className="slider-field">
-                  <div className="slider-label-row">
-                    <label htmlFor={slider.id} className="slider-label">
-                      {slider.label}
-                    </label>
-                    <span className="slider-value">
-                      {currentValue}
-                      {slider.unit}
-                    </span>
-                  </div>
-                  <input
-                    id={slider.id}
-                    type="range"
-                    min={slider.min}
-                    max={slider.max}
-                    step={slider.step}
-                    value={currentValue}
-                    aria-valuetext={`${currentValue}${slider.unit}`}
-                    onChange={(e) =>
-                      handleSliderChange(slider.key, Number(e.target.value))
-                    }
-                    className="slider-input"
-                  />
-                  <div className="slider-bounds" aria-hidden="true">
-                    <span>
-                      {slider.min}
-                      {slider.unit}
-                    </span>
-                    <span>
-                      {slider.max}
-                      {slider.unit}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <label>Flood severity: {flood}%</label>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={flood}
+            onChange={(e) => setFlood(Number(e.target.value))}
+            style={{ width: "100%", margin: "12px 0 22px" }}
+          />
+
+          <label>People needing rescue: {people}</label>
+          <input
+            type="range"
+            min="0"
+            max="500"
+            step="10"
+            value={people}
+            onChange={(e) => setPeople(Number(e.target.value))}
+            style={{ width: "100%", margin: "12px 0 22px" }}
+          />
+
+          <label>Available boats: {boats}</label>
+          <input
+            type="range"
+            min="0"
+            max="30"
+            value={boats}
+            onChange={(e) => setBoats(Number(e.target.value))}
+            style={{ width: "100%", margin: "12px 0 22px" }}
+          />
+
+          <label>Blocked roads: {blocked}</label>
+          <input
+            type="range"
+            min="0"
+            max="10"
+            value={blocked}
+            onChange={(e) => setBlocked(Number(e.target.value))}
+            style={{ width: "100%", margin: "12px 0" }}
+          />
         </div>
 
-        <div className="card" aria-live="polite">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">Simulation-Based Risk Estimate</h2>
-              <p className="card-subtitle">
-                Deterministic weighted formula (not a trained AI model)
-              </p>
-            </div>
-          </div>
+        <div style={cardStyle}>
+          <h2>AI Risk Assessment</h2>
 
           <div
-            className="risk-meter-track"
-            role="progressbar"
-            aria-label="Simulated risk score"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={simulation.riskScore}
+            style={{
+              height: 12,
+              background: "#26364d",
+              borderRadius: 10,
+              overflow: "hidden",
+            }}
           >
             <div
-              className="risk-meter-fill"
               style={{
-                width: `${simulation.riskScore}%`,
-                backgroundColor: simulation.riskColor,
+                width: `${risk}%`,
+                height: "100%",
+                background:
+                  risk >= 70
+                    ? "#ef4444"
+                    : risk >= 40
+                    ? "#f59e0b"
+                    : "#22c55e",
               }}
             />
           </div>
 
-          <div className="risk-score-row">
-            <p className="risk-score-big">{simulation.riskScore}%</p>
-            <span
-              className="risk-badge"
-              style={{ color: simulation.riskColor }}
-            >
-              {simulation.riskLevel} RISK
-            </span>
-          </div>
+          <h1 style={{ fontSize: 42 }}>{risk}%</h1>
+          <p>{riskLevel} RISK</p>
+          <hr style={{ borderColor: "#26364d", margin: "24px 0" }} />
 
-          <p className="formula-note">{simulation.formulaSummary}</p>
+          <h3>Recommended Action</h3>
+          <p style={{ color: "#cbd5e1", lineHeight: 1.6 }}>
+            {recommendation}
+          </p>
 
-          <hr className="card-divider" />
-
-          <h3 className="action-heading">Recommended Action</h3>
-          <p className="action-text">{simulation.recommendation}</p>
-          <small className="simulation-note">
-            Simulated output based on current slider inputs — not for real
-            emergency dispatch.
+          <small style={{ color: "#64748b" }}>
+            Demo simulation — not for real emergency decisions.
           </small>
         </div>
       </section>
 
-      <section className="card map-section" aria-label="Rescue zone map">
-        <div className="card-header">
-          <div>
-            <h2 className="card-title">Rescue Zone Map</h2>
-            <p className="card-subtitle">
-              Demo map showing three simulated response zones. Click any marker
-              for zone details.
-            </p>
-          </div>
-        </div>
+      {/* Supabase incident reporting panel */}
+      <div style={{ marginTop: 20 }}>
+        <IncidentPanel />
+      </div>
 
-        <MapErrorBoundary>
-          <RescueZoneMap zones={simulation.zones} />
-        </MapErrorBoundary>
+      <section style={{ ...cardStyle, marginTop: 20 }}>
+        <h2>Rescue Zone Map</h2>
+        <p style={{ color: "#94a3b8" }}>
+          Demo map — markers show simulated response zones.
+        </p>
+
+        <MapContainer
+          center={[13.0827, 80.2707]}
+          zoom={11}
+          style={{ height: 360, width: "100%", borderRadius: 10 }}
+        >
+          <TileLayer
+            attribution="&copy; OpenStreetMap contributors"
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+
+          <CircleMarker
+            center={[13.0827, 80.2707]}
+            radius={14}
+            pathOptions={{
+              color: "#ef4444",
+              fillColor: "#ef4444",
+              fillOpacity: 0.6,
+            }}
+          >
+            <Popup>High-risk zone — prioritize rescue</Popup>
+          </CircleMarker>
+
+          <CircleMarker
+            center={[13.05, 80.22]}
+            radius={10}
+            pathOptions={{
+              color: "#f59e0b",
+              fillColor: "#f59e0b",
+              fillOpacity: 0.6,
+            }}
+          >
+            <Popup>Medium-risk zone — monitor conditions</Popup>
+          </CircleMarker>
+
+          <CircleMarker
+            center={[13.11, 80.29]}
+            radius={8}
+            pathOptions={{
+              color: "#22c55e",
+              fillColor: "#22c55e",
+              fillOpacity: 0.6,
+            }}
+          >
+            <Popup>Rescue staging area</Popup>
+          </CircleMarker>
+        </MapContainer>
       </section>
     </main>
   );
